@@ -15,8 +15,8 @@ ROOT=Path(__file__).resolve().parents[1]
 BASE="https://socioestrategico.pro/"
 TZ=ZoneInfo("America/Mexico_City")
 START=date(2026,12,15)
-SLOTS={"facebook":[(9,30),(11,30),(13,30),(16,30),(19,30)],
-       "linkedin":[(10,0),(12,0),(14,0),(17,0),(20,0)]}
+SLOTS={"facebook":[(9,30),(13,30),(19,30)],
+       "linkedin":[(10,0),(17,0)]}
 ACTIVE={"scheduled","sending","needs_approval"}
 STATUSES=["draft","error","needs_approval","scheduled","sending","sent"]
 WRITE=os.environ.get("BUFFER_WRITE")=="yes"
@@ -84,13 +84,10 @@ def list_posts(org,channel,statuses,since=None):
     raise RuntimeError("Historial incompleto; no publicar")
 
 def copy_for(p,service,url):
-    title=p["title"].strip()
-    desc=p["description"].strip()
-    if service=="facebook":
-        text=f"{title}\n\n{desc}\n\nDescubre la guía completa de Socio Estratégico:"
-    else:
-        text=f"{p['category']} | Socio Estratégico\n\n{title}\n\n{desc}\n\nConsulta el análisis y llévalo a tu próxima decisión de negocio:"
-    return text+"\n"+url+"?"+urlencode({"utm_source":service,
+    if p.get("social_channel")!=service:
+        raise ValueError("Canal editorial incorrecto")
+    text=p["social_copy"].strip()
+    return text+"\n\n"+url+"?"+urlencode({"utm_source":service,
         "utm_medium":"organic_social","utm_campaign":"blog_socio_estrategico","utm_content":p["slug"]})
 
 MUTATION="""mutation ($input: CreatePostInput!) {
@@ -100,12 +97,11 @@ MUTATION="""mutation ($input: CreatePostInput!) {
   }
 }"""
 
-def schedule(service,c,org,posts,now,verified):
+def schedule(service,c,org,posts,now,verified,snapshots):
     if c["isQueuePaused"]:
         raise RuntimeError(service+": cola pausada")
-    active=list_posts(org,c["id"],sorted(ACTIVE))
-    history=list_posts(org,c["id"],STATUSES,now-timedelta(days=14))
-    all_posts={p["id"]:p for p in active+history}
+    history,all_posts=snapshots[service]
+    other_posts=[x for name,(_,snapshot) in snapshots.items() if name!=service for x in snapshot.values()]
     active_count=sum(p["status"] in ACTIVE for p in all_posts.values())
     room=max(0,10-active_count)
     occupied={}
@@ -122,16 +118,21 @@ def schedule(service,c,org,posts,now,verified):
     for offset in (0,1):
         day=now.date()+timedelta(days=offset)
         used=occupied.get(day,[])
-        capacity=max(0,5-len(used))
+        capacity=max(0,len(SLOTS[service])-len(used))
         slots=[datetime.combine(day,time(h,m),TZ) for h,m in SLOTS[service]]
         slots=[dt for dt in slots if dt>now+timedelta(minutes=10)
                and all(abs((dt-u).total_seconds())>=3600 for u in used)]
         available.extend(slots[:capacity])
-    available=available[:min(room,5)]
+    available=available[:min(room,len(SLOTS[service]))]
     # A failed or draft post also blocks duplicates, requiring human review.
     candidates=[]
     for p in posts:
+        if p.get("social_channel")!=service:
+            continue
         url=BASE+"blog/"+p["slug"]+".html"
+        if any(url in (x.get("text") or "") for x in other_posts):
+            print(f"OMITIDO {service} {p['slug']}: ya existe en otro canal",flush=True)
+            continue
         matches=[x for x in all_posts.values() if url in (x.get("text") or "")]
         if matches:
             if any(x["status"] in {"error","draft","needs_approval"} for x in matches):
@@ -174,6 +175,30 @@ def main():
     posts=[p for p in json.loads((ROOT/"content/posts.json").read_text())
            if floor<=date.fromisoformat(p["date"])<=now.date()]
     posts.sort(key=lambda p:p["date"])
+    # Editorial routing is exclusive and deliberately fails closed for missing data.
+    slugs=set()
+    copies=set()
+    assigned={}
+    eligible=[]
+    invalid=False
+    for p in posts:
+        service=p.get("social_channel")
+        raw=p.get("social_copy")
+        text=raw.strip() if isinstance(raw,str) else ""
+        normalized=" ".join(text.casefold().split())
+        key=(p["date"],service)
+        if (service not in SLOTS or not 25<=len(text.split())<=180
+                or "http://" in normalized or "https://" in normalized or "www." in normalized
+                or normalized in copies or p["slug"] in slugs
+                or assigned.get(key,0)>=len(SLOTS.get(service,[]))):
+            print(f"OMITIDO {p['slug']}: asignacion/copy editorial ausente, invalido o duplicado",flush=True)
+            invalid=True
+            continue
+        slugs.add(p["slug"])
+        copies.add(normalized)
+        assigned[key]=assigned.get(key,0)+1
+        eligible.append(p)
+    posts=eligible
     channels=api["find_channels"]()
     orgs=graphql("query { account { organizations { id } } }")["account"]["organizations"]
     mapping={}
@@ -187,11 +212,20 @@ def main():
     if set(mapping)!=set(channels):
         raise RuntimeError("Canales sin organizacion")
     print(f"Modo {'PUBLICACION' if WRITE else 'SOLO LECTURA'}; articulos elegibles {len(posts)} desde {floor}",flush=True)
+    if set(channels)!=set(SLOTS):
+        raise RuntimeError("No se verificaron los dos canales institucionales")
+    # Read both histories before any write, so a change of routing cannot mirror a recent article.
+    snapshots={}
+    for service,c in channels.items():
+        org=mapping[service]
+        active=list_posts(org,c["id"],sorted(ACTIVE))
+        history=list_posts(org,c["id"],STATUSES,now-timedelta(days=14))
+        snapshots[service]=(history,{p["id"]:p for p in active+history})
     verified={}
-    failures=[]
+    failures=["metadatos editoriales"] if invalid else []
     for service,c in channels.items():
         try:
-            schedule(service,c,mapping[service],posts,now,verified)
+            schedule(service,c,mapping[service],posts,now,verified,snapshots)
         except RuntimeError as exc:
             print(f"ERROR {service}: {exc}",flush=True)
             failures.append(service)
