@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 BASE='https://socioestrategico.pro/'
 ROOT=Path(__file__).resolve().parents[1]
 POSTS=sorted(json.loads((ROOT/'content/posts.json').read_text()),key=lambda p:p['date'],reverse=True)
-LATEST=['blog/'+p['slug']+'.html' for p in POSTS[:3]]
+LATEST=['blog/'+p['slug']+'.html' for p in POSTS[:5]]
 NS={'s':'http://www.sitemaps.org/schemas/sitemap/0.9'}
 
 def fetch(path):
@@ -41,7 +41,7 @@ def validate():
     assert expected.issubset(rss_urls),('Live RSS missing newest articles',sorted(expected-rss_urls))
     homepage=fetch('')
     assert all('/'+path in homepage for path in LATEST),'Homepage has not propagated latest articles'
-    for path in ['blog/','mapa.html']+LATEST:
+    for path in ['blog/','mapa.html','consultoria-de-negocios.html','inteligencia-en-marketing.html','estrategia-comercial.html','platicas-y-workshops.html']+LATEST:
         page=fetch(path)
         canonical=urljoin(BASE,path)
         assert re.search(r'<link\b[^>]*rel=["\']canonical["\'][^>]*>',page,re.I) and canonical in page,(path,'missing canonical')
@@ -49,6 +49,8 @@ def validate():
         assert not any(re.search(r'\bnoindex\b',tag,re.I) for tag in robots_tags),(path,'noindex')
         if not robots_tags:
             print(f'NOTE: {path} has no robots meta; index/follow is the default. Verify CDN cache if unexpected.',file=sys.stderr)
+    for key in ('mercados','negocios','marketing','workshops'):
+        assert f'id="{key}"' in fetch('blog/'), (key,'missing live hub')
     print('PASS live SEO: HTTP 200, canonical, no noindex, sitemap, RSS and recent internal links')
 
 for attempt in range(1,5):

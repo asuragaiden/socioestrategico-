@@ -87,15 +87,35 @@ blog_cover=ROOT/'blog/og/ideas-para-decidir.jpg'
 assert blog_cover.is_file() and blog_cover.read_bytes()[:2]==bytes([255,216]),'Blog index cover missing'
 by_date=sorted(posts,key=lambda p:p['date'],reverse=True)
 home_links={a['href'] for a in home.attrs('a') if 'href' in a}
-for p in by_date[:3]:
+for p in by_date[:5]:
  assert '/blog/'+p['slug']+'.html' in home_links,(p['slug'],'missing latest homepage link')
-for service in ['consultoria-de-negocios.html','inteligencia-en-marketing.html','estrategia-comercial.html']:
+for service in ['consultoria-de-negocios.html','inteligencia-en-marketing.html','estrategia-comercial.html','platicas-y-workshops.html']:
  page=Page((ROOT/service).read_text())
  hrefs={a['href'] for a in page.attrs('a') if 'href' in a}
- for p in [x for x in by_date if x['service']==service][:3]:
+ for p in [x for x in by_date if x['service']==service][:5]:
   assert '/blog/'+p['slug']+'.html' in hrefs,(service,p['slug'],'missing related link')
 for url in [BASE,BASE+'blog/']:
  node=next(n for n in ET.parse(ROOT/'sitemap.xml').findall('s:url',ns) if n.findtext('s:loc',namespaces=ns)==url)
  assert node.findtext('s:lastmod',namespaces=ns),(url,'missing latest modification date')
 
 print('PASS sitemap, RSS, fresh homepage and service links, canonical URLs and noindex boundaries')
+
+# Stable hub navigation and bounded recommendations. Every article must remain
+# reachable from the blog index, and related links must point to distinct posts.
+hubs={'mercados','negocios','marketing','workshops'}
+landing=Page(blog_index)
+assert hubs.issubset(set(landing.ids)), 'Missing thematic hubs'
+for key in hubs:
+ assert '/blog/#'+key in home_links, (key,'missing homepage hub link')
+for post in posts:
+ rel='blog/'+post['slug']+'.html'
+ page_text=(ROOT/rel).read_text()
+ assert '<section class="related">' in page_text,(rel,'missing related section')
+ related=Page(page_text.split('<section class="related">',1)[1])
+ links={a['href'] for a in related.attrs('a') if a.get('href','').startswith('/blog/') and a['href'].endswith('.html')}
+ assert 0<len(links)<=6,(rel,'related link count',len(links))
+ assert '/'+rel not in links,(rel,'self recommendation')
+ assert any(a.get('href') in {'/blog/#'+key for key in hubs} for a in related.attrs('a')),(rel,'missing hub link')
+# Exact duplicate bodies are a hard stop; semantic similarity needs editorial review.
+assert len({p['body'].strip() for p in posts})==len(posts),'Exact duplicate article body'
+print('PASS thematic hubs, bounded related links and exact duplicate content check')
