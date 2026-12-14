@@ -1,0 +1,24 @@
+name: Buffer - reintento unico Facebook
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/buffer-facebook-pilot.yml'
+permissions:
+  contents: read
+concurrency:
+  group: buffer-pilot
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.run_attempt == 1 && github.event.before == 'f571eefc82782f65050985d6c77723ca87f34fd2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Probar exclusivamente Facebook
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: python3 scripts/buffer-facebook-pilot.py
