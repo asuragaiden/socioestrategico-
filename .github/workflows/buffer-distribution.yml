@@ -1,0 +1,33 @@
+name: Buffer - distribucion diaria institucional
+on:
+  schedule:
+    - cron: '15 15,19,23 * * *'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Programar publicaciones reales (false = solo lectura)'
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/buffer-distribution.yml'
+      - 'scripts/buffer-distribution.py'
+permissions:
+  contents: read
+concurrency:
+  group: buffer-institutional-distribution
+  cancel-in-progress: false
+jobs:
+  distribute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Revisar o programar articulos verificados
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          BUFFER_WRITE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish)) && 'yes' || 'no' }}
+        run: python3 scripts/buffer-distribution.py
