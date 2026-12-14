@@ -1,0 +1,24 @@
+name: Buffer - prueba unica de publicacion institucional
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/buffer-pilot.yml'
+permissions:
+  contents: read
+concurrency:
+  group: buffer-pilot
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.run_attempt == 1 && github.event.before == '698d7446f42a3765efc00faf841ebd78c2b5c681'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publicar una vez por pagina y comprobar estado
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: python3 scripts/buffer-pilot.py
