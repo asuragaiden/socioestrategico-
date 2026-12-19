@@ -23,9 +23,9 @@ SLOTS={"facebook":[(9,30),(13,30),(19,30)],
 ACTIVE={"scheduled","sending","needs_approval"}
 STATUSES=["draft","error","needs_approval","scheduled","sending","sent"]
 WRITE_REQUESTED=os.environ.get("BUFFER_WRITE")=="yes"
-# Safety hold: do not create more posts until the history discrepancy is reconciled.
-# A push and any scheduled/manual execution are read-only while this is True.
-AUDIT_ONLY=True
+# Emergency switch. Pushes and default manual runs remain read-only.
+# Unreconciled histories still block all writes in main().
+AUDIT_ONLY=False
 WRITE=WRITE_REQUESTED and not AUDIT_ONLY
 # Successful createPost responses recorded in Actions runs 3, 5, 8 and 10.
 # Keep these articles excluded even when Buffer's list query omits them.
@@ -95,6 +95,8 @@ def list_posts(org,channel=None,statuses=None,since=None):
       }
     }"""
     result=[]
+    seen_ids=set()
+    seen_cursors=set()
     after=None
     for _ in range(20):
         data=graphql(query,{"input":{"organizationId":org,"filter":filters},"after":after})["posts"]
@@ -104,12 +106,16 @@ def list_posts(org,channel=None,statuses=None,since=None):
                 raise RuntimeError("Registro de historial incompleto o desconocido")
             if channel is not None and node["channelId"]!=channel:
                 raise RuntimeError("Buffer devolvio registros de otro canal")
+            if node["id"] in seen_ids:
+                raise RuntimeError("Historial paginado con registros duplicados; no publicar")
+            seen_ids.add(node["id"])
             result.append(node)
         if not data["pageInfo"]["hasNextPage"]:
             return result
         cursor=data["pageInfo"]["endCursor"]
-        if not cursor or cursor==after:
+        if not cursor or cursor in seen_cursors:
             raise RuntimeError("Paginacion incompleta")
+        seen_cursors.add(cursor)
         after=cursor
     raise RuntimeError("Historial incompleto; no publicar")
 
@@ -147,22 +153,30 @@ def matches_article(post, slug):
     # URL in Buffer text may include campaign UTMs; exclude exact article regardless.
     return article_url(slug) in (post.get("text") or "")
 
-def snapshot_channel(service, channel, org, now, org_recent):
-    """Cross-check multiple read shapes; never treat inconsistent history as empty."""
-    active=list_posts(org,channel,sorted(ACTIVE))
-    recent=list_posts(org,channel,since=now-timedelta(days=14))
+def recently_relevant(post, since):
+    for field in ("createdAt","dueAt","sentAt"):
+        value=post.get(field)
+        if value and local(value)>=since:
+            return True
+    return False
+
+def snapshot_channel(service, channel, org, now, org_all):
+    """Read unfiltered-by-status/date results; filter locally.
+    The Dec 19 audit established that Buffer's status/startDate filters
+    returned zero although full channel history contained posts.
+    """
     full=list_posts(org,channel)
-    wide=[p for p in org_recent if p["channelId"]==channel]
-    a={p["id"] for p in active}
-    b={p["id"] for p in recent}
-    d={p["id"] for p in full}
-    e={p["id"] for p in wide}
-    all_posts={p["id"]:p for p in full+recent+wide+active}
+    wide=[p for p in org_all if p["channelId"]==channel]
+    direct={p["id"]:p for p in full}
+    cross={p["id"]:p for p in wide}
+    all_posts={**cross,**direct}
     issues=[]
-    if b!=e or not (a|b|e).issubset(d):
-        issues.append("las consultas de historial no coinciden")
-    if a!={p["id"] for p in full if p["status"] in ACTIVE}:
-        issues.append("la consulta de cola no coincide con el historial")
+    if direct.keys()!=cross.keys():
+        issues.append("historial del canal y de la organizacion no coinciden")
+    else:
+        fields=("status","text","dueAt","sentAt")
+        if any(any(direct[pid].get(f)!=cross[pid].get(f) for f in fields) for pid in direct):
+            issues.append("estado o contenido del historial inconsistente")
     witnesses=KNOWN_ACCEPTED[service]
     absent=sorted(slug for slug in witnesses if not any(
         matches_article(p,slug) for p in all_posts.values()))
@@ -170,13 +184,24 @@ def snapshot_channel(service, channel, org, now, org_recent):
         issues.append(f"{len(absent)}/{len(witnesses)} articulos previamente aceptados no aparecen")
         for slug in absent:
             print(f"CONCILIAR {service} {slug}: aceptado en Actions, ausente en historial Buffer",flush=True)
+    recent=[p for p in all_posts.values() if recently_relevant(p,now-timedelta(days=14))]
     counts=Counter(p["status"] for p in all_posts.values())
-    print(f"AUDITORIA {service}: cola={len(active)} recientes={len(recent)} "
-          f"historial={len(full)} org_recientes={len(wide)} "
+    active=sum(p["status"] in ACTIVE for p in all_posts.values())
+    print(f"AUDITORIA {service}: cola_local={active} recientes_local={len(recent)} "
+          f"historial_canal={len(full)} historial_org={len(wide)} "
           f"estados={dict(sorted(counts.items()))}",flush=True)
     if issues:
         print(f"BLOQUEADO {service}: "+"; ".join(issues),flush=True)
-    return (list({p["id"]:p for p in recent+wide}.values()),all_posts),issues
+    return (recent,all_posts),issues
+
+def report_duplicates(posts,snapshots):
+    for article in posts:
+        slug=article["slug"]
+        counts={service:sum(matches_article(p,slug) for p in all_posts.values())
+                for service,(_,all_posts) in snapshots.items()}
+        if sum(counts.values())>1:
+            print(f"DUPLICADO HISTORICO {slug}: "+
+                  "; ".join(f"{k}={v}" for k,v in counts.items() if v),flush=True)
 
 def validate_created(post,channel,slug,expected_due):
     if not post or not post.get("id") or post.get("channelId")!=channel:
@@ -202,8 +227,10 @@ def confirm_post(post,channel,slug,expected_due,org):
             validate_created(current,channel,slug,expected_due)
             if current["id"]!=post["id"]:
                 raise RuntimeError("La lectura devolvio un post distinto")
-            listed=list_posts(org,channel,sorted(ACTIVE))
-            if any(p["id"]==post["id"] and matches_article(p,slug) for p in listed):
+            listed=list_posts(org,channel)
+            if any(p["id"]==post["id"] and p["status"]=="scheduled"
+                   and local(p.get("dueAt"))==expected_due and matches_article(p,slug)
+                   for p in listed):
                 return current
         except (RuntimeError,ValueError,TypeError,KeyError):
             if attempt==2:
@@ -343,13 +370,14 @@ def main():
         raise RuntimeError("No se verificaron los dos canales institucionales")
     # Read both histories before any write, so a change of routing cannot mirror a recent article.
     snapshots={}
-    org_recent={}
+    org_all={}
     issues={}
     for service,c in channels.items():
         org=mapping[service]
-        if org not in org_recent:
-            org_recent[org]=list_posts(org,since=now-timedelta(days=14))
-        snapshots[service],issues[service]=snapshot_channel(service,c["id"],org,now,org_recent[org])
+        if org not in org_all:
+            org_all[org]=list_posts(org)
+        snapshots[service],issues[service]=snapshot_channel(service,c["id"],org,now,org_all[org])
+    report_duplicates(posts,snapshots)
     if invalid or any(issues.values()):
         if WRITE:
             raise SystemExit("BLOQUEADO: conciliacion incompleta; ninguna escritura")

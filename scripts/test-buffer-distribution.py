@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock
 
-os.environ["BUFFER_WRITE"]="yes"
+os.environ["BUFFER_WRITE"]="no"
 script=Path(__file__).parent/"buffer-distribution.py"
 m=runpy.run_path(str(script))
 # All function references share the runpy globals.
@@ -23,9 +23,8 @@ class Checks(unittest.TestCase):
         g["verify"]=lambda p:(m["article_url"](p["slug"]),"https://example.com/portada.jpg")
     def tearDown(self):
         g.update(self.previous)
-    def test_hold_overrides_write(self):
-        self.assertTrue(m["WRITE_REQUESTED"])
-        self.assertTrue(m["AUDIT_ONLY"])
+    def test_dry_run_default(self):
+        self.assertFalse(m["WRITE_REQUESTED"])
         self.assertFalse(m["WRITE"])
     def test_missing_history_fails_closed(self):
         g["list_posts"]=Mock(return_value=[])
@@ -34,14 +33,17 @@ class Checks(unittest.TestCase):
         self.assertTrue(any("3/3" in x for x in issues))
     def test_mismatched_history_fails_closed(self):
         records=[post(s,str(i)) for i,s in enumerate(m["KNOWN_ACCEPTED"]["facebook"])]
-        g["list_posts"]=Mock(side_effect=[[],records,records])
+        g["list_posts"]=Mock(return_value=[])
         _,issues=m["snapshot_channel"]("facebook","test-channel","org",now,records)
-        self.assertTrue(any("cola" in x for x in issues))
+        self.assertTrue(any("organizacion" in x for x in issues))
     def test_consistent_history(self):
         records=[post(s,str(i)) for i,s in enumerate(m["KNOWN_ACCEPTED"]["facebook"])]
-        g["list_posts"]=Mock(side_effect=[records,records,records])
-        _,issues=m["snapshot_channel"]("facebook","test-channel","org",now,records)
+        g["list_posts"]=Mock(return_value=records)
+        (recent,all_posts),issues=m["snapshot_channel"]("facebook","test-channel","org",now,records)
         self.assertEqual(issues,[])
+        self.assertEqual(len(recent),3)
+        self.assertEqual(len(all_posts),3)
+        g["list_posts"].assert_called_once_with("org","test-channel")
     def test_no_writes_in_audit(self):
         g["WRITE"]=False
         g["graphql"]=Mock(side_effect=AssertionError("write attempted"))
