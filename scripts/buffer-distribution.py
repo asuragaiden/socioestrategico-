@@ -4,6 +4,9 @@ Pushes and default manual runs are read-only. No historical bulk posts or mutati
 import json
 import os
 import runpy
+import re
+import time as clock
+from collections import Counter
 from pathlib import Path
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -19,7 +22,24 @@ SLOTS={"facebook":[(9,30),(13,30),(19,30)],
        "linkedin":[(10,0),(17,0)]}
 ACTIVE={"scheduled","sending","needs_approval"}
 STATUSES=["draft","error","needs_approval","scheduled","sending","sent"]
-WRITE=os.environ.get("BUFFER_WRITE")=="yes"
+WRITE_REQUESTED=os.environ.get("BUFFER_WRITE")=="yes"
+# Safety hold: do not create more posts until the history discrepancy is reconciled.
+# A push and any scheduled/manual execution are read-only while this is True.
+AUDIT_ONLY=True
+WRITE=WRITE_REQUESTED and not AUDIT_ONLY
+# Successful createPost responses recorded in Actions runs 3, 5, 8 and 10.
+# Keep these articles excluded even when Buffer's list query omits them.
+KNOWN_ACCEPTED={
+    "facebook":{
+        "denue-mapa-competidores-negocio-local",
+        "inteligencia-marca-o-investigacion-mercados",
+        "ventas-b2b-evitar-cotizaciones-urgentes-sin-alcance",
+    },
+    "linkedin":{
+        "denue-comparar-cobertura-cartera-por-municipio",
+        "workshop-probar-formato-cotizacion-entre-areas",
+    },
+}
 api=runpy.run_path(str(ROOT/"scripts/buffer-connection.py"))
 graphql=api["graphql"]
 
@@ -60,13 +80,17 @@ def verify(p):
         raise RuntimeError("Portada no verificada")
     return url,m.image
 
-def list_posts(org,channel,statuses,since=None):
-    filters={"channelIds":[channel],"status":statuses}
+def list_posts(org,channel=None,statuses=None,since=None):
+    filters={}
+    if channel is not None:
+        filters["channelIds"]=[channel]
+    if statuses is not None:
+        filters["status"]=statuses
     if since is not None:
         filters["startDate"]=utc(since)
     query="""query ($input: PostsInput!, $after: String) {
       posts(input: $input, first: 50, after: $after) {
-        edges { node { id text status dueAt sentAt } }
+        edges { node { id channelId text status dueAt sentAt createdAt } }
         pageInfo { hasNextPage endCursor }
       }
     }"""
@@ -74,7 +98,13 @@ def list_posts(org,channel,statuses,since=None):
     after=None
     for _ in range(20):
         data=graphql(query,{"input":{"organizationId":org,"filter":filters},"after":after})["posts"]
-        result.extend(edge["node"] for edge in data["edges"])
+        for edge in data["edges"]:
+            node=edge["node"]
+            if not node.get("id") or not node.get("channelId") or node.get("status") not in STATUSES:
+                raise RuntimeError("Registro de historial incompleto o desconocido")
+            if channel is not None and node["channelId"]!=channel:
+                raise RuntimeError("Buffer devolvio registros de otro canal")
+            result.append(node)
         if not data["pageInfo"]["hasNextPage"]:
             return result
         cursor=data["pageInfo"]["endCursor"]
@@ -92,10 +122,93 @@ def copy_for(p,service,url):
 
 MUTATION="""mutation ($input: CreatePostInput!) {
   createPost(input: $input) {
-    ... on PostActionSuccess { post { id status dueAt assets { id mimeType } } }
+    __typename
+    ... on PostActionSuccess { post { id channelId text status dueAt assets { id mimeType } } }
     ... on MutationError { message }
   }
 }"""
+
+def safe_error(value, sensitive=()):
+    """Useful mutation diagnostics without credentials, private identifiers or URLs."""
+    message=str(value or "sin mensaje")
+    for secret in (os.environ.get("BUFFER_API_KEY"), *sensitive):
+        if secret:
+            message=message.replace(str(secret), "[redactado]")
+    message=re.sub(r"https?://[^\s]+", "[url]", message)
+    message=re.sub(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", "[correo]", message)
+    message=re.sub(r"\b[A-Za-z0-9_-]{20,}\b", "[id/token]", message)
+    message=re.sub(r"[\x00-\x1f\x7f]", " ", message)
+    return message[:300]
+
+def article_url(slug):
+    return BASE+"blog/"+slug+".html"
+
+def matches_article(post, slug):
+    # URL in Buffer text may include campaign UTMs; exclude exact article regardless.
+    return article_url(slug) in (post.get("text") or "")
+
+def snapshot_channel(service, channel, org, now, org_recent):
+    """Cross-check multiple read shapes; never treat inconsistent history as empty."""
+    active=list_posts(org,channel,sorted(ACTIVE))
+    recent=list_posts(org,channel,since=now-timedelta(days=14))
+    full=list_posts(org,channel)
+    wide=[p for p in org_recent if p["channelId"]==channel]
+    a={p["id"] for p in active}
+    b={p["id"] for p in recent}
+    d={p["id"] for p in full}
+    e={p["id"] for p in wide}
+    all_posts={p["id"]:p for p in full+recent+wide+active}
+    issues=[]
+    if b!=e or not (a|b|e).issubset(d):
+        issues.append("las consultas de historial no coinciden")
+    if a!={p["id"] for p in full if p["status"] in ACTIVE}:
+        issues.append("la consulta de cola no coincide con el historial")
+    witnesses=KNOWN_ACCEPTED[service]
+    absent=sorted(slug for slug in witnesses if not any(
+        matches_article(p,slug) for p in all_posts.values()))
+    if absent:
+        issues.append(f"{len(absent)}/{len(witnesses)} articulos previamente aceptados no aparecen")
+        for slug in absent:
+            print(f"CONCILIAR {service} {slug}: aceptado en Actions, ausente en historial Buffer",flush=True)
+    counts=Counter(p["status"] for p in all_posts.values())
+    print(f"AUDITORIA {service}: cola={len(active)} recientes={len(recent)} "
+          f"historial={len(full)} org_recientes={len(wide)} "
+          f"estados={dict(sorted(counts.items()))}",flush=True)
+    if issues:
+        print(f"BLOQUEADO {service}: "+"; ".join(issues),flush=True)
+    return (list({p["id"]:p for p in recent+wide}.values()),all_posts),issues
+
+def validate_created(post,channel,slug,expected_due):
+    if not post or not post.get("id") or post.get("channelId")!=channel:
+        raise RuntimeError("Respuesta del post sin identificador o canal verificado")
+    if post.get("status")!="scheduled":
+        raise RuntimeError("Estado del post no programado: "+safe_error(post.get("status")))
+    if local(post.get("dueAt"))!=expected_due or not matches_article(post,slug):
+        raise RuntimeError("Horario o contenido del post no coincide")
+    if not any((a.get("mimeType") or "").startswith("image/") for a in post.get("assets") or []):
+        raise RuntimeError("No se confirmo la portada del post")
+
+def confirm_post(post,channel,slug,expected_due,org):
+    validate_created(post,channel,slug,expected_due)
+    query="""query ($input: PostInput!) {
+      post(input: $input) { id channelId text status dueAt assets { id mimeType } }
+    }"""
+    # Retry ONLY reads. Never repeat a createPost request with an unknown result.
+    for attempt,delay in enumerate((0,2,4)):
+        if delay:
+            clock.sleep(delay)
+        try:
+            current=graphql(query,{"input":{"id":post["id"]}}).get("post")
+            validate_created(current,channel,slug,expected_due)
+            if current["id"]!=post["id"]:
+                raise RuntimeError("La lectura devolvio un post distinto")
+            listed=list_posts(org,channel,sorted(ACTIVE))
+            if any(p["id"]==post["id"] and matches_article(p,slug) for p in listed):
+                return current
+        except (RuntimeError,ValueError,TypeError,KeyError):
+            if attempt==2:
+                break
+    raise RuntimeError("Post aceptado pero no conciliado por lectura; no repetir la escritura")
 
 def schedule(service,c,org,posts,now,verified,snapshots):
     if c["isQueuePaused"]:
@@ -129,7 +242,10 @@ def schedule(service,c,org,posts,now,verified,snapshots):
     for p in posts:
         if p.get("social_channel")!=service:
             continue
-        url=BASE+"blog/"+p["slug"]+".html"
+        url=article_url(p["slug"])
+        if any(p["slug"] in known for known in KNOWN_ACCEPTED.values()):
+            print(f"OMITIDO {service} {p['slug']}: aceptado previamente en Actions; no duplicar",flush=True)
+            continue
         if any(url in (x.get("text") or "") for x in other_posts):
             print(f"OMITIDO {service} {p['slug']}: ya existe en otro canal",flush=True)
             continue
@@ -159,12 +275,21 @@ def schedule(service,c,org,posts,now,verified,snapshots):
             "needsApproval":False,"aiAssisted":True,"assets":[{"image":{"url":image}}]}
         if service=="facebook":
             payload["metadata"]={"facebook":{"type":"post"}}
-        # Do not retry writes with an ambiguous outcome.
-        data=graphql(MUTATION,{"input":payload})["createPost"]
-        result=data.get("post")
-        if not result or result.get("status")!="scheduled":
-            raise RuntimeError(f"{service}: resultado inesperado; revisar Buffer antes de repetir")
-        print(f"PROGRAMADO {service} {p['slug']} {result.get('dueAt')} ({len(result.get('assets') or [])} imagen)",flush=True)
+        # Log the article BEFORE the only mutation; do not retry ambiguous writes.
+        print(f"INTENTO {service} {p['slug']} {utc(dt)}",flush=True)
+        response=graphql(MUTATION,{"input":payload}).get("createPost")
+        if not isinstance(response,dict):
+            raise RuntimeError(f"{p['slug']}: respuesta de createPost ausente; no reintentar")
+        typename=safe_error(response.get("__typename"),(org,c["id"]))
+        if response.get("__typename")!="PostActionSuccess":
+            raise RuntimeError(f"{p['slug']}: Buffer {typename}: "+
+                safe_error(response.get("message"),(org,c["id"])))
+        result=response.get("post")
+        print(f"ACEPTADO {service} {p['slug']}: verificando post y cola",flush=True)
+        current=confirm_post(result,c["id"],p["slug"],dt,org)
+        all_posts[current["id"]]=current
+        print(f"PROGRAMADO {service} {p['slug']} {current.get('dueAt')} "
+              f"({len(current.get('assets') or [])} imagen)",flush=True)
     errors=[p for p in history if p["status"]=="error" and "utm_campaign=blog_socio_estrategico" in (p.get("text") or "")]
     if errors:
         raise RuntimeError(f"{service}: {len(errors)} publicaciones con error; revisar Buffer")
@@ -212,26 +337,35 @@ def main():
     if set(mapping)!=set(channels):
         raise RuntimeError("Canales sin organizacion")
     print(f"Modo {'PUBLICACION' if WRITE else 'SOLO LECTURA'}; articulos elegibles {len(posts)} desde {floor}",flush=True)
+    if WRITE_REQUESTED and AUDIT_ONLY:
+        print("PAUSA PREVENTIVA: publicacion suspendida hasta conciliar historial; sin escrituras",flush=True)
     if set(channels)!=set(SLOTS):
         raise RuntimeError("No se verificaron los dos canales institucionales")
     # Read both histories before any write, so a change of routing cannot mirror a recent article.
     snapshots={}
+    org_recent={}
+    issues={}
     for service,c in channels.items():
         org=mapping[service]
-        active=list_posts(org,c["id"],sorted(ACTIVE))
-        history=list_posts(org,c["id"],STATUSES,now-timedelta(days=14))
-        snapshots[service]=(history,{p["id"]:p for p in active+history})
+        if org not in org_recent:
+            org_recent[org]=list_posts(org,since=now-timedelta(days=14))
+        snapshots[service],issues[service]=snapshot_channel(service,c["id"],org,now,org_recent[org])
+    if invalid or any(issues.values()):
+        if WRITE:
+            raise SystemExit("BLOQUEADO: conciliacion incompleta; ninguna escritura")
+        print("AUDITORIA: bloqueo preventivo; sin simulacion de publicaciones inseguras",flush=True)
+        return
     verified={}
-    failures=["metadatos editoriales"] if invalid else []
+    failures=[]
     for service,c in channels.items():
         try:
             schedule(service,c,mapping[service],posts,now,verified,snapshots)
-        except RuntimeError as exc:
-            print(f"ERROR {service}: {exc}",flush=True)
+        except (RuntimeError,ValueError,TypeError,KeyError) as exc:
+            print(f"ERROR {service}: {safe_error(exc,(mapping[service],c['id']))}",flush=True)
             failures.append(service)
     if failures:
         raise SystemExit("Revision necesaria; no repetir escrituras a ciegas")
-    print("PASS distribucion institucional",flush=True)
+    print("PASS distribucion institucional" if WRITE else "PASS auditoria/simulacion; sin escrituras",flush=True)
 
 if __name__=="__main__":
     main()
