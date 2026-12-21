@@ -1,6 +1,7 @@
 """Schedule new articles on the two verified institutional pages only.
 Pushes and default manual runs are read-only. No historical bulk posts or mutation retries.
 """
+import base64
 import json
 import os
 import runpy
@@ -11,6 +12,7 @@ from pathlib import Path
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from html.parser import HTMLParser
 
@@ -24,24 +26,95 @@ ACTIVE={"scheduled","sending","needs_approval"}
 STATUSES=["draft","error","needs_approval","scheduled","sending","sent"]
 WRITE_REQUESTED=os.environ.get("BUFFER_WRITE")=="yes"
 # Emergency switch. Pushes and default manual runs remain read-only.
-# Unreconciled histories still block all writes in main().
+# Independently inconsistent histories still block all writes in main().
 AUDIT_ONLY=False
 WRITE=WRITE_REQUESTED and not AUDIT_ONLY
-# Successful createPost responses recorded in Actions runs 3, 5, 8 and 10.
-# Keep these articles excluded even when Buffer's list query omits them.
+# Successful createPost responses recorded in Actions runs 3, 5, 8, 10, 13 and 14.
+# Immutable migration floor: the durable ledger must contain every one.
 KNOWN_ACCEPTED={
     "facebook":{
         "denue-mapa-competidores-negocio-local",
         "inteligencia-marca-o-investigacion-mercados",
         "ventas-b2b-evitar-cotizaciones-urgentes-sin-alcance",
+        "denue-negocio-no-aparece-como-verificar",
+        "inteligencia-marca-medir-recomendacion-que-convierte",
+        "consultoria-duplicidad-reportes-entre-sucursales",
+        "denue-exportar-lista-excel-sin-perder-filtros",
+        "inteligencia-marca-auditar-campana-y-pagina-destino",
     },
     "linkedin":{
         "denue-comparar-cobertura-cartera-por-municipio",
         "workshop-probar-formato-cotizacion-entre-areas",
+        "denue-comparar-ediciones-cambios-establecimientos",
+        "workshop-calibrar-criterios-calidad-casos",
+        "denue-estimar-demanda-b2b-escenarios-consumo",
     },
 }
 api=runpy.run_path(str(ROOT/"scripts/buffer-connection.py"))
 graphql=api["graphql"]
+
+# Separate branch: no state commits to main or site builds. Entries contain
+# only already-public article slugs, service and state; no IDs/tokens/copies.
+LEDGER_BRANCH="buffer-ledger"
+LEDGER_URL="https://api.github.com/repos/asuragaiden/socioestrategico-/contents/ledger.json"
+
+def ledger_request(method, data=None):
+    token=os.environ.get("BUFFER_LEDGER_TOKEN")
+    if not token:
+        raise RuntimeError("Falta el token del registro de distribucion")
+    url=LEDGER_URL+("?ref="+LEDGER_BRANCH if method=="GET" else "")
+    request=Request(url, method=method, headers={
+        "Authorization":"Bearer "+token,
+        "Accept":"application/vnd.github+json",
+        "Content-Type":"application/json",
+        "X-GitHub-Api-Version":"2022-11-28",
+    }, data=json.dumps(data).encode() if data is not None else None)
+    try:
+        with urlopen(request,timeout=20) as response:
+            return json.load(response)
+    except HTTPError as exc:
+        raise RuntimeError(f"Registro GitHub HTTP {exc.code}; no repetir escrituras") from None
+    except (URLError,TimeoutError,ValueError):
+        raise RuntimeError("Registro GitHub no verificable; no repetir escrituras") from None
+
+class Ledger:
+    def __init__(self):
+        current=ledger_request("GET")
+        self.sha=current.get("sha")
+        try:
+            self.entries=json.loads(base64.b64decode(current["content"]))["articles"]
+        except (KeyError,ValueError,TypeError):
+            raise RuntimeError("Registro de distribucion invalido") from None
+        if not self.sha or not isinstance(self.entries,dict):
+            raise RuntimeError("Registro de distribucion incompleto")
+        for slug,entry in self.entries.items():
+            if (not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*",slug)
+                    or not isinstance(entry,dict) or entry.get("service") not in SLOTS
+                    or entry.get("state") not in {"reserved","confirmed","observed"}):
+                raise RuntimeError("Entrada de registro invalida")
+        for service,slugs in KNOWN_ACCEPTED.items():
+            if any(self.entries.get(slug)!={"service":service,"state":"confirmed"} for slug in slugs):
+                raise RuntimeError("Registro historico incompleto; no publicar")
+
+    def save(self, slug, service, state):
+        if not WRITE:
+            raise RuntimeError("Escritura de registro prohibida en modo lectura")
+        current=self.entries.get(slug)
+        if state in {"reserved","observed"} and current is not None:
+            raise RuntimeError("Articulo ya reservado; no repetir")
+        if state=="confirmed" and current!={"service":service,"state":"reserved"}:
+            raise RuntimeError("Reserva no verificable; no repetir")
+        updated=dict(self.entries)
+        updated[slug]={"service":service,"state":state}
+        encoded=base64.b64encode((json.dumps({"articles":updated},sort_keys=True,indent=2)+"\n").encode()).decode()
+        # Contents API checks the old blob SHA: a stale run cannot overwrite a reservation.
+        result=ledger_request("PUT",{"branch":LEDGER_BRANCH,"sha":self.sha,
+            "message":f"Buffer ledger: {state} {service} {slug}","content":encoded})
+        new_sha=(result.get("content") or {}).get("sha")
+        if not new_sha:
+            raise RuntimeError("Registro no confirmado; no repetir escrituras")
+        self.sha=new_sha
+        self.entries=updated
 
 def utc(dt):
     return dt.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00","Z")
@@ -160,7 +233,7 @@ def recently_relevant(post, since):
             return True
     return False
 
-def snapshot_channel(service, channel, org, now, org_all):
+def snapshot_channel(service, channel, org, now, org_all, ledger):
     """Read unfiltered-by-status/date results; filter locally.
     The Dec 19 audit established that Buffer's status/startDate filters
     returned zero although full channel history contained posts.
@@ -177,13 +250,17 @@ def snapshot_channel(service, channel, org, now, org_all):
         fields=("status","text","dueAt","sentAt")
         if any(any(direct[pid].get(f)!=cross[pid].get(f) for f in fields) for pid in direct):
             issues.append("estado o contenido del historial inconsistente")
-    witnesses=KNOWN_ACCEPTED[service]
+    witnesses=[slug for slug,entry in ledger.entries.items()
+               if entry["service"]==service and entry["state"]=="confirmed"]
+    if witnesses and not all_posts:
+        issues.append("historial vacio pese a tener publicaciones registradas")
     absent=sorted(slug for slug in witnesses if not any(
         matches_article(p,slug) for p in all_posts.values()))
     if absent:
-        issues.append(f"{len(absent)}/{len(witnesses)} articulos previamente aceptados no aparecen")
+        # A sent post may no longer expose the original URL in Buffer.
+        # The independent ledger blocks every historical slug, regardless.
         for slug in absent:
-            print(f"CONCILIAR {service} {slug}: aceptado en Actions, ausente en historial Buffer",flush=True)
+            print(f"AVISO {service} {slug}: confirmado en registro, enlace original ausente; no se republicara",flush=True)
     recent=[p for p in all_posts.values() if recently_relevant(p,now-timedelta(days=14))]
     counts=Counter(p["status"] for p in all_posts.values())
     active=sum(p["status"] in ACTIVE for p in all_posts.values())
@@ -194,10 +271,20 @@ def snapshot_channel(service, channel, org, now, org_all):
         print(f"BLOQUEADO {service}: "+"; ".join(issues),flush=True)
     return (recent,all_posts),issues
 
+def history_matches(post, article):
+    # LinkedIn can change the displayed link after sending. Same editorial copy
+    # is a conservative secondary exclusion, never proof of successful sending.
+    if matches_article(post,article["slug"]):
+        return True
+    raw=article.get("social_copy") or ""
+    copy=" ".join(raw.casefold().split())
+    text=" ".join((post.get("text") or "").casefold().split())
+    return bool(copy) and (text==copy or text.startswith(copy+" "))
+
 def report_duplicates(posts,snapshots):
     for article in posts:
         slug=article["slug"]
-        counts={service:sum(matches_article(p,slug) for p in all_posts.values())
+        counts={service:sum(history_matches(p,article) for p in all_posts.values())
                 for service,(_,all_posts) in snapshots.items()}
         if sum(counts.values())>1:
             print(f"DUPLICADO HISTORICO {slug}: "+
@@ -237,7 +324,7 @@ def confirm_post(post,channel,slug,expected_due,org):
                 break
     raise RuntimeError("Post aceptado pero no conciliado por lectura; no repetir la escritura")
 
-def schedule(service,c,org,posts,now,verified,snapshots):
+def schedule(service,c,org,posts,now,verified,snapshots,ledger):
     if c["isQueuePaused"]:
         raise RuntimeError(service+": cola pausada")
     history,all_posts=snapshots[service]
@@ -269,14 +356,14 @@ def schedule(service,c,org,posts,now,verified,snapshots):
     for p in posts:
         if p.get("social_channel")!=service:
             continue
-        url=article_url(p["slug"])
-        if any(p["slug"] in known for known in KNOWN_ACCEPTED.values()):
-            print(f"OMITIDO {service} {p['slug']}: aceptado previamente en Actions; no duplicar",flush=True)
+        if p["slug"] in ledger.entries:
+            state=ledger.entries[p["slug"]]["state"]
+            print(f"OMITIDO {service} {p['slug']}: registro {state}; no duplicar",flush=True)
             continue
-        if any(url in (x.get("text") or "") for x in other_posts):
+        if any(history_matches(x,p) for x in other_posts):
             print(f"OMITIDO {service} {p['slug']}: ya existe en otro canal",flush=True)
             continue
-        matches=[x for x in all_posts.values() if url in (x.get("text") or "")]
+        matches=[x for x in all_posts.values() if history_matches(x,p)]
         if matches:
             if any(x["status"] in {"error","draft","needs_approval"} for x in matches):
                 print(f"REVISAR {service} {p['slug']}: estado no publicable; no duplicar",flush=True)
@@ -302,6 +389,9 @@ def schedule(service,c,org,posts,now,verified,snapshots):
             "needsApproval":False,"aiAssisted":True,"assets":[{"image":{"url":image}}]}
         if service=="facebook":
             payload["metadata"]={"facebook":{"type":"post"}}
+        # Reserve durably BEFORE the only mutation. Even a crash or timeout
+        # leaves the slug excluded. No retry without a manual reconciliation.
+        ledger.save(p["slug"],service,"reserved")
         # Log the article BEFORE the only mutation; do not retry ambiguous writes.
         print(f"INTENTO {service} {p['slug']} {utc(dt)}",flush=True)
         response=graphql(MUTATION,{"input":payload}).get("createPost")
@@ -314,6 +404,7 @@ def schedule(service,c,org,posts,now,verified,snapshots):
         result=response.get("post")
         print(f"ACEPTADO {service} {p['slug']}: verificando post y cola",flush=True)
         current=confirm_post(result,c["id"],p["slug"],dt,org)
+        ledger.save(p["slug"],service,"confirmed")
         all_posts[current["id"]]=current
         print(f"PROGRAMADO {service} {p['slug']} {current.get('dueAt')} "
               f"({len(current.get('assets') or [])} imagen)",flush=True)
@@ -369,6 +460,9 @@ def main():
     if set(channels)!=set(SLOTS):
         raise RuntimeError("No se verificaron los dos canales institucionales")
     # Read both histories before any write, so a change of routing cannot mirror a recent article.
+    ledger=Ledger()
+    reserved=sum(x["state"]=="reserved" for x in ledger.entries.values())
+    print(f"REGISTRO {len(ledger.entries)} articulos; {reserved} reservas pendientes de conciliacion",flush=True)
     snapshots={}
     org_all={}
     issues={}
@@ -376,18 +470,30 @@ def main():
         org=mapping[service]
         if org not in org_all:
             org_all[org]=list_posts(org)
-        snapshots[service],issues[service]=snapshot_channel(service,c["id"],org,now,org_all[org])
+        snapshots[service],issues[service]=snapshot_channel(service,c["id"],org,now,org_all[org],ledger)
     report_duplicates(posts,snapshots)
     if invalid or any(issues.values()):
         if WRITE:
             raise SystemExit("BLOQUEADO: conciliacion incompleta; ninguna escritura")
         print("AUDITORIA: bloqueo preventivo; sin simulacion de publicaciones inseguras",flush=True)
         return
+    # Preserve also a post observed in either current history even if it
+    # predates the ledger. This is an exclusion, not a claim it was sent.
+    if WRITE:
+        for article in posts:
+            slug=article["slug"]
+            if slug in ledger.entries:
+                continue
+            for service,(_,all_posts) in snapshots.items():
+                if any(history_matches(p,article) for p in all_posts.values()):
+                    ledger.save(slug,service,"observed")
+                    print(f"REGISTRO OBSERVADO {service} {slug}; no duplicar",flush=True)
+                    break
     verified={}
     failures=[]
     for service,c in channels.items():
         try:
-            schedule(service,c,mapping[service],posts,now,verified,snapshots)
+            schedule(service,c,mapping[service],posts,now,verified,snapshots,ledger)
         except (RuntimeError,ValueError,TypeError,KeyError) as exc:
             print(f"ERROR {service}: {safe_error(exc,(mapping[service],c['id']))}",flush=True)
             failures.append(service)

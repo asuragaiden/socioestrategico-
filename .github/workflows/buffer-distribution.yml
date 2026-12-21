@@ -14,7 +14,7 @@ on:
       - '.github/workflows/buffer-distribution.yml'
       - 'scripts/buffer-distribution.py'
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: buffer-institutional-distribution
   cancel-in-progress: false
@@ -28,6 +28,7 @@ jobs:
           persist-credentials: false
       - name: Revisar o programar articulos verificados
         env:
+          BUFFER_LEDGER_TOKEN: ${{ github.token }}
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           BUFFER_WRITE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish)) && 'yes' || 'no' }}
         run: python3 scripts/buffer-distribution.py
