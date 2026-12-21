@@ -63,6 +63,10 @@
     "workshop-probar-formato-cotizacion-entre-areas": {
       "service": "linkedin",
       "state": "confirmed"
+    },
+    "workshop-transferir-habilidad-pares-observacion": {
+      "service": "linkedin",
+      "state": "reserved"
     }
   }
 }
