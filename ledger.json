@@ -1,5 +1,9 @@
 {
   "articles": {
+    "clee-denue-diferencia-id-establecimiento": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "consultoria-duplicidad-reportes-entre-sucursales": {
       "service": "facebook",
       "state": "confirmed"
