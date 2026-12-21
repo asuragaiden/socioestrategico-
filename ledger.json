@@ -1,0 +1,56 @@
+{
+  "articles": {
+    "consultoria-duplicidad-reportes-entre-sucursales": {
+      "service": "facebook",
+      "state": "confirmed"
+    },
+    "denue-comparar-cobertura-cartera-por-municipio": {
+      "service": "linkedin",
+      "state": "confirmed"
+    },
+    "denue-comparar-ediciones-cambios-establecimientos": {
+      "service": "linkedin",
+      "state": "confirmed"
+    },
+    "denue-estimar-demanda-b2b-escenarios-consumo": {
+      "service": "linkedin",
+      "state": "confirmed"
+    },
+    "denue-exportar-lista-excel-sin-perder-filtros": {
+      "service": "facebook",
+      "state": "confirmed"
+    },
+    "denue-mapa-competidores-negocio-local": {
+      "service": "facebook",
+      "state": "confirmed"
+    },
+    "denue-negocio-no-aparece-como-verificar": {
+      "service": "facebook",
+      "state": "confirmed"
+    },
+    "inteligencia-marca-auditar-campana-y-pagina-destino": {
+      "service": "facebook",
+      "state": "confirmed"
+    },
+    "inteligencia-marca-medir-recomendacion-que-convierte": {
+      "service": "facebook",
+      "state": "confirmed"
+    },
+    "inteligencia-marca-o-investigacion-mercados": {
+      "service": "facebook",
+      "state": "confirmed"
+    },
+    "ventas-b2b-evitar-cotizaciones-urgentes-sin-alcance": {
+      "service": "facebook",
+      "state": "confirmed"
+    },
+    "workshop-calibrar-criterios-calidad-casos": {
+      "service": "linkedin",
+      "state": "confirmed"
+    },
+    "workshop-probar-formato-cotizacion-entre-areas": {
+      "service": "linkedin",
+      "state": "confirmed"
+    }
+  }
+}
