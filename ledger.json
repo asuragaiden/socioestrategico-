@@ -40,6 +40,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "inteligencia-marca-comprobar-atributo-decide-compra": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "inteligencia-marca-medir-recomendacion-que-convierte": {
       "service": "facebook",
       "state": "confirmed"
