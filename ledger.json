@@ -34,7 +34,7 @@
     },
     "denue-muestra-estratificada-validar-prospectos": {
       "service": "linkedin",
-      "state": "reserved"
+      "state": "confirmed"
     },
     "denue-negocio-no-aparece-como-verificar": {
       "service": "facebook",
