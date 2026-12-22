@@ -68,6 +68,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "workshop-preparar-evidencia-antes-de-decidir": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "workshop-probar-formato-cotizacion-entre-areas": {
       "service": "linkedin",
       "state": "confirmed"
