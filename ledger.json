@@ -74,7 +74,7 @@
     },
     "ventas-b2b-oportunidad-sin-fecha-compra": {
       "service": "facebook",
-      "state": "reserved"
+      "state": "confirmed"
     },
     "workshop-calibrar-criterios-calidad-casos": {
       "service": "linkedin",
