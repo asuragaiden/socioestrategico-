@@ -40,6 +40,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "denue-o-censos-economicos-analisis-mercado": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "inteligencia-marca-auditar-campana-y-pagina-destino": {
       "service": "facebook",
       "state": "confirmed"
