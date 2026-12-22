@@ -56,6 +56,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "ventas-b2b-cliente-cambia-contacto-compras": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "ventas-b2b-evitar-cotizaciones-urgentes-sin-alcance": {
       "service": "facebook",
       "state": "confirmed"
