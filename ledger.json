@@ -84,6 +84,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "workshop-observar-recorrido-servicio-cliente": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "workshop-preparar-evidencia-antes-de-decidir": {
       "service": "linkedin",
       "state": "confirmed"
