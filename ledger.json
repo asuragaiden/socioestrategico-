@@ -44,6 +44,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "denue-repartir-territorios-ventas-carga-trabajo": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "inteligencia-marca-auditar-campana-y-pagina-destino": {
       "service": "facebook",
       "state": "confirmed"
