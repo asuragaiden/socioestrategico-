@@ -42,7 +42,7 @@
     },
     "denue-medir-concentracion-proveedores-region": {
       "service": "linkedin",
-      "state": "reserved"
+      "state": "confirmed"
     },
     "denue-muestra-estratificada-validar-prospectos": {
       "service": "linkedin",
