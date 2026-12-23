@@ -40,6 +40,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "denue-medir-concentracion-proveedores-region": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "denue-muestra-estratificada-validar-prospectos": {
       "service": "linkedin",
       "state": "confirmed"
