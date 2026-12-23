@@ -112,6 +112,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "workshop-probar-regla-excepciones-politica": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "workshop-transferir-habilidad-pares-observacion": {
       "service": "linkedin",
       "state": "confirmed"
