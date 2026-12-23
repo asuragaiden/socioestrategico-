@@ -52,6 +52,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "inteligencia-de-marca-comparar-percepcion-por-ciudad": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "inteligencia-marca-auditar-campana-y-pagina-destino": {
       "service": "facebook",
       "state": "confirmed"
