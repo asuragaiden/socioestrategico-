@@ -28,6 +28,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "denue-identificar-empresas-parque-industrial": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "denue-mapa-competidores-negocio-local": {
       "service": "facebook",
       "state": "confirmed"
