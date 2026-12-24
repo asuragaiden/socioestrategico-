@@ -112,6 +112,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "workshop-asignar-decision-compartida": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "workshop-calibrar-criterios-calidad-casos": {
       "service": "linkedin",
       "state": "confirmed"
