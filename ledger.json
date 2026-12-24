@@ -24,6 +24,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "denue-distinguir-bodega-tienda": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "denue-estimar-demanda-b2b-escenarios-consumo": {
       "service": "linkedin",
       "state": "confirmed"
