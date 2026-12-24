@@ -6,7 +6,7 @@
     },
     "consultoria-decidir-que-proyecto-pausar": {
       "service": "facebook",
-      "state": "reserved"
+      "state": "confirmed"
     },
     "consultoria-duplicidad-reportes-entre-sucursales": {
       "service": "facebook",
