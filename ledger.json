@@ -80,6 +80,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "inteligencia-marca-codificar-motivos-descarte": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "inteligencia-marca-comprobar-atributo-decide-compra": {
       "service": "facebook",
       "state": "confirmed"
