@@ -52,6 +52,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "denue-municipio-domicilio-coordenadas": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "denue-negocio-no-aparece-como-verificar": {
       "service": "facebook",
       "state": "confirmed"
