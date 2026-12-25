@@ -88,6 +88,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "inteligencia-de-marca-validar-distintivos-sin-logo": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "inteligencia-marca-auditar-campana-y-pagina-destino": {
       "service": "facebook",
       "state": "confirmed"
