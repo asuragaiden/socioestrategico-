@@ -130,7 +130,7 @@
     },
     "workshop-negociar-entrega-parcial-cliente-b2b": {
       "service": "facebook",
-      "state": "reserved"
+      "state": "confirmed"
     },
     "workshop-observar-recorrido-servicio-cliente": {
       "service": "linkedin",
