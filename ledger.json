@@ -12,6 +12,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "consultoria-negocios-o-auditoria-operativa": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "consultoria-renegociar-cuentas-con-baja-contribucion": {
       "service": "facebook",
       "state": "confirmed"
