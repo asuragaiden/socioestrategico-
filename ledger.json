@@ -24,6 +24,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "denue-comparar-densidad-negocios-por-kilometro": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "denue-comparar-ediciones-cambios-establecimientos": {
       "service": "linkedin",
       "state": "confirmed"
