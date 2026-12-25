@@ -128,6 +128,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "workshop-negociar-entrega-parcial-cliente-b2b": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "workshop-observar-recorrido-servicio-cliente": {
       "service": "linkedin",
       "state": "confirmed"
