@@ -40,6 +40,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "denue-elegir-negocios-complementarios-alianza-local": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "denue-estimar-demanda-b2b-escenarios-consumo": {
       "service": "linkedin",
       "state": "confirmed"
