@@ -120,6 +120,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "inteligencia-marca-medir-preferencia-con-precio-visible": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "inteligencia-marca-medir-recomendacion-que-convierte": {
       "service": "facebook",
       "state": "confirmed"
