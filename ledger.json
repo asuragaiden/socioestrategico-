@@ -12,6 +12,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "consultoria-entregable-diagnostico-negocios": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "consultoria-negocios-o-auditoria-operativa": {
       "service": "facebook",
       "state": "confirmed"
