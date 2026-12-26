@@ -164,6 +164,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "workshop-recuperar-servicio-promesa-incumplida": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "workshop-transferir-habilidad-pares-observacion": {
       "service": "linkedin",
       "state": "confirmed"
