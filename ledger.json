@@ -88,6 +88,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "denue-probar-filtros-sensibilidad-mercado": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "denue-repartir-territorios-ventas-carga-trabajo": {
       "service": "linkedin",
       "state": "confirmed"
