@@ -48,6 +48,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "denue-evaluar-local-comercial-dos-direcciones": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "denue-exportar-lista-excel-sin-perder-filtros": {
       "service": "facebook",
       "state": "confirmed"
