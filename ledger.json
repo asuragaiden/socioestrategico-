@@ -104,6 +104,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "estrategia-comercial-separar-ventas-nuevas-y-reposicion": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "inteligencia-de-marca-comparar-percepcion-por-ciudad": {
       "service": "facebook",
       "state": "confirmed"
