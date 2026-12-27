@@ -106,7 +106,7 @@
     },
     "estrategia-comercial-separar-ventas-nuevas-y-reposicion": {
       "service": "facebook",
-      "state": "reserved"
+      "state": "confirmed"
     },
     "inteligencia-de-marca-comparar-percepcion-por-ciudad": {
       "service": "facebook",
