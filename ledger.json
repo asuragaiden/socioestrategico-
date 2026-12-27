@@ -40,6 +40,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "denue-detectar-canibalizacion-nueva-sucursal": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "denue-distinguir-bodega-tienda": {
       "service": "facebook",
       "state": "confirmed"
