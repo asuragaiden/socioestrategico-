@@ -134,7 +134,7 @@
     },
     "inteligencia-marca-medicion-audiencias-solapadas": {
       "service": "linkedin",
-      "state": "reserved"
+      "state": "confirmed"
     },
     "inteligencia-marca-medir-preferencia-con-precio-visible": {
       "service": "linkedin",
