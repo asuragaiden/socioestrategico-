@@ -168,6 +168,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "workshop-decidir-que-indicador-dejar-de-usar": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "workshop-negociar-entrega-parcial-cliente-b2b": {
       "service": "facebook",
       "state": "confirmed"
