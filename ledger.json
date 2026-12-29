@@ -132,6 +132,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "inteligencia-marca-comparar-opinion-y-conducta": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "inteligencia-marca-comprobar-atributo-decide-compra": {
       "service": "facebook",
       "state": "confirmed"
