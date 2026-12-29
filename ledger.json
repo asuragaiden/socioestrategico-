@@ -68,6 +68,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "denue-identificar-competencia-indirecta": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "denue-identificar-empresas-parque-industrial": {
       "service": "facebook",
       "state": "confirmed"
