@@ -184,6 +184,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "workshop-practicar-cancelacion-pedido-cliente": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "workshop-preparar-evidencia-antes-de-decidir": {
       "service": "linkedin",
       "state": "confirmed"
