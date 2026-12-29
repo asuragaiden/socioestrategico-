@@ -4,6 +4,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "comparar-desempeno-vendedores-mezcla-oportunidades": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "consultoria-decidir-que-proyecto-pausar": {
       "service": "facebook",
       "state": "confirmed"
