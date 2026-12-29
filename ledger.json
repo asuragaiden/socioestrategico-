@@ -46,7 +46,7 @@
     },
     "denue-contar-negocios-localidad-municipio": {
       "service": "facebook",
-      "state": "reserved"
+      "state": "confirmed"
     },
     "denue-cruzar-crm-clee-sin-duplicar": {
       "service": "facebook",
