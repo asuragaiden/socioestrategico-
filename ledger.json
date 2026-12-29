@@ -68,6 +68,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "denue-estimar-costo-verificar-prospecto": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "denue-estimar-demanda-b2b-escenarios-consumo": {
       "service": "linkedin",
       "state": "confirmed"
