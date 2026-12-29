@@ -42,7 +42,7 @@
     },
     "denue-cruzar-crm-clee-sin-duplicar": {
       "service": "facebook",
-      "state": "reserved"
+      "state": "confirmed"
     },
     "denue-detectar-canibalizacion-nueva-sucursal": {
       "service": "facebook",
