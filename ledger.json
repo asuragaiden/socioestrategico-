@@ -200,6 +200,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "workshop-practicar-rechazo-cambio-pedido": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "workshop-preparar-evidencia-antes-de-decidir": {
       "service": "linkedin",
       "state": "confirmed"
