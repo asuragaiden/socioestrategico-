@@ -200,6 +200,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "workshop-diseno-probar-propuesta-con-restriccion": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "workshop-negociar-entrega-parcial-cliente-b2b": {
       "service": "facebook",
       "state": "confirmed"
