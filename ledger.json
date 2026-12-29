@@ -40,6 +40,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "denue-cruzar-crm-clee-sin-duplicar": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "denue-detectar-canibalizacion-nueva-sucursal": {
       "service": "facebook",
       "state": "confirmed"
