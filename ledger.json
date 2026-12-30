@@ -188,6 +188,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "probar-mensaje-marca-sin-mezclar-canales": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "ventas-b2b-cliente-cambia-contacto-compras": {
       "service": "facebook",
       "state": "confirmed"
