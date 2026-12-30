@@ -16,6 +16,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "consultoria-calcular-lote-cambio-linea-capacidad": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "consultoria-decidir-que-proyecto-pausar": {
       "service": "facebook",
       "state": "confirmed"
