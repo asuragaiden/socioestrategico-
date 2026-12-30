@@ -18,7 +18,7 @@
     },
     "consultoria-calcular-lote-cambio-linea-capacidad": {
       "service": "facebook",
-      "state": "reserved"
+      "state": "confirmed"
     },
     "consultoria-decidir-que-proyecto-pausar": {
       "service": "facebook",
