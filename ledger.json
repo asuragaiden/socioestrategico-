@@ -50,7 +50,7 @@
     },
     "denue-coeficiente-localizacion-establecimientos": {
       "service": "facebook",
-      "state": "reserved"
+      "state": "confirmed"
     },
     "denue-comparar-cobertura-cartera-por-municipio": {
       "service": "linkedin",
