@@ -200,6 +200,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "investigacion-marca-sesgo-no-respuesta": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "probar-mensaje-marca-sin-mezclar-canales": {
       "service": "linkedin",
       "state": "confirmed"
