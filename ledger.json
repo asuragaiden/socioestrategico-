@@ -8,6 +8,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "calcular-rotacion-dias-inventario-pyme": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "clee-denue-diferencia-id-establecimiento": {
       "service": "facebook",
       "state": "confirmed"
