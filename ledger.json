@@ -214,7 +214,7 @@
     },
     "probar-preguntas-encuesta-marca-entrevista-cognitiva": {
       "service": "linkedin",
-      "state": "reserved"
+      "state": "confirmed"
     },
     "ventas-b2b-cliente-cambia-contacto-compras": {
       "service": "facebook",
