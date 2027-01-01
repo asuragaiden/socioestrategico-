@@ -212,6 +212,10 @@
       "service": "linkedin",
       "state": "confirmed"
     },
+    "probar-preguntas-encuesta-marca-entrevista-cognitiva": {
+      "service": "linkedin",
+      "state": "reserved"
+    },
     "ventas-b2b-cliente-cambia-contacto-compras": {
       "service": "facebook",
       "state": "confirmed"
