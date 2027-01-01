@@ -44,6 +44,10 @@
       "service": "facebook",
       "state": "confirmed"
     },
+    "consultoria-priorizar-pedidos-por-hora-cuello-botella": {
+      "service": "facebook",
+      "state": "reserved"
+    },
     "consultoria-redistribuir-inventario-entre-sucursales": {
       "service": "facebook",
       "state": "confirmed"
